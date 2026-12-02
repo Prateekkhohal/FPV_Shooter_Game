@@ -18,6 +18,8 @@ public class FPSGame : MonoBehaviour
     int mag = Mag, wave, kills;
     bool dead, started;
     const int Mag = 12;
+    readonly TouchUI ui = new TouchUI { joystick = true, look = true }
+        .Button("fire", "FIRE", .86f, .70f, .12f).Button("jump", "JUMP", .70f, .86f, .07f).Button("reload", "RELOAD", .93f, .42f, .065f);
     readonly List<Drone> drones = new List<Drone>();
 
     void Start()
@@ -88,7 +90,7 @@ public class FPSGame : MonoBehaviour
 
     public Vector3 Eye => head.position;
     public int Wave => wave;
-    public bool Live => (started || AutoTest) && !dead && (Cursor.lockState == CursorLockMode.Locked || AutoTest);
+    public bool Live => (started || AutoTest) && !dead && (Cursor.lockState == CursorLockMode.Locked || AutoTest || TouchUI.Enabled);
     public Collider PlayerCollider => cc;
 
     public void Damage(float d)
@@ -137,27 +139,30 @@ public class FPSGame : MonoBehaviour
     {
         float dt = Time.deltaTime;
         dmgFlash -= dt; hitMarker -= dt;
-        bool locked = Cursor.lockState == CursorLockMode.Locked || AutoTest;
-        if (Input.GetMouseButtonDown(0) && !locked)
+        ui.Update();
+        bool touch = TouchUI.Enabled;
+        bool locked = Cursor.lockState == CursorLockMode.Locked || AutoTest || (touch && started);
+        if ((!locked || dead) && (Input.GetMouseButtonDown(0) || ui.AnyTap || ui.Down("fire")))
         {
             if (dead) Restart();
-            Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; started = true;
+            if (!touch) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+            started = true;
             fireCd = .2f;
             return;
         }
         if (!locked || dead) return;
 
-        yaw += Input.GetAxisRaw("Mouse X") * 2.2f;
-        pitch = Mathf.Clamp(pitch - Input.GetAxisRaw("Mouse Y") * 2.2f, -85, 85);
+        yaw += Input.GetAxisRaw("Mouse X") * 2.2f + ui.Look.x;
+        pitch = Mathf.Clamp(pitch - Input.GetAxisRaw("Mouse Y") * 2.2f - ui.Look.y, -85, 85);
         cc.transform.rotation = Quaternion.Euler(0, yaw, 0);
         recoil = Mathf.Max(0, recoil - dt * 8);
         head.localRotation = Quaternion.Euler(pitch - recoil * 1.5f, 0, 0);
 
-        var wish = new Vector3(Input.GetAxisRaw("Horizontal"), 0, Input.GetAxisRaw("Vertical"));
+        var wish = new Vector3(Input.GetAxisRaw("Horizontal") + ui.Move.x, 0, Input.GetAxisRaw("Vertical") + ui.Move.y);
         bool moving = wish.sqrMagnitude > 0;
         float speed = Input.GetKey(KeyCode.LeftShift) ? 9 : 5.5f;
         wish = cc.transform.TransformDirection(Vector3.ClampMagnitude(wish, 1)) * speed;
-        if (cc.isGrounded) { vy = -1; if (Input.GetKeyDown(KeyCode.Space)) vy = 6.5f; }
+        if (cc.isGrounded) { vy = -1; if (Input.GetKeyDown(KeyCode.Space) || ui.Down("jump")) vy = 6.5f; }
         vy -= 18 * dt;
         cc.Move((wish + Vector3.up * vy) * dt);
 
@@ -167,8 +172,8 @@ public class FPSGame : MonoBehaviour
         gun.localPosition = new Vector3(.22f, -.2f + bob * .5f, .45f - recoil * .06f);
 
         fireCd -= dt;
-        if (Input.GetMouseButton(0)) Shoot();
-        if (Input.GetKeyDown(KeyCode.R)) Reload();
+        if (Input.GetMouseButton(0) || ui.Held("fire")) Shoot();
+        if (Input.GetKeyDown(KeyCode.R) || ui.Down("reload")) Reload();
         if (reloading > 0)
         {
             reloading -= dt;
@@ -191,13 +196,14 @@ public class FPSGame : MonoBehaviour
         GUI.DrawTexture(new Rect(w / 2 - s, h / 2 - 1, s * 2, 2), Texture2D.whiteTexture);
         GUI.color = old;
 
+        if (Live) ui.Draw();
         if (!Live)
         {
             G.Dim(.65f);
             G.Text(new Rect(0, h * .28f, w, h * .1f), dead ? $"YOU DIED · WAVE {wave} · {kills} KILLS" : "FPS SHOOTER", .07f, TextAnchor.MiddleCenter);
-            G.Text(new Rect(0, h * .42f, w, 40), "WASD move · Shift sprint · Space jump · mouse aim · click / hold to shoot · R reload", .028f, TextAnchor.MiddleCenter);
+            G.Text(new Rect(0, h * .42f, w, 40), TouchUI.Enabled ? "Left stick move · drag right side to aim · hold FIRE to shoot · JUMP · RELOAD" : "WASD move · Shift sprint · Space jump · mouse aim · click / hold to shoot · R reload", .028f, TextAnchor.MiddleCenter);
             G.Text(new Rect(0, h * .48f, w, 40), "Survive the waves of drones.", .028f, TextAnchor.MiddleCenter);
-            G.Text(new Rect(0, h * .58f, w, 50), dead ? "Click to restart" : "Click to play", .04f, TextAnchor.MiddleCenter);
+            G.Text(new Rect(0, h * .58f, w, 50), (TouchUI.Enabled ? "Tap" : "Click") + (dead ? " to restart" : " to play"), .04f, TextAnchor.MiddleCenter);
         }
     }
 }
