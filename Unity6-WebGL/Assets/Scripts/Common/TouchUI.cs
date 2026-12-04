@@ -100,7 +100,9 @@ public class TouchUI
         {
             Vector2 o = joyF >= 0 ? joyO : new Vector2(Screen.width * .16f, Screen.height * .74f);
             float R = S * .12f;
-            GUI.color = new Color(1, 1, 1, joyF >= 0 ? .25f : .12f);
+            GUI.color = new Color(0, 0, 0, .3f);
+            GUI.DrawTexture(new Rect(o.x - R * 1.06f, o.y - R * 1.06f, R * 2.12f, R * 2.12f), tex);
+            GUI.color = new Color(1, 1, 1, joyF >= 0 ? .25f : .14f);
             GUI.DrawTexture(new Rect(o.x - R, o.y - R, R * 2, R * 2), tex);
             var k = o + new Vector2(Move.x, -Move.y) * R;
             GUI.color = new Color(1, 1, 1, joyF >= 0 ? .6f : .3f);
@@ -109,7 +111,9 @@ public class TouchUI
         foreach (var b in btns)
         {
             var c = Center(b); float r = b.r * S;
-            GUI.color = new Color(1, 1, 1, b.held ? .45f : .2f);
+            GUI.color = new Color(0, 0, 0, b.held ? .45f : .35f);                     // dark backing: readable on snow or sky
+            GUI.DrawTexture(new Rect(c.x - r * 1.06f, c.y - r * 1.06f, r * 2.12f, r * 2.12f), tex);
+            GUI.color = new Color(1, 1, 1, b.held ? .45f : .18f);
             GUI.DrawTexture(new Rect(c.x - r, c.y - r, r * 2, r * 2), tex);
             GUI.color = old;
             G.Text(new Rect(c.x - r, c.y - r, r * 2, r * 2), b.label, Mathf.Clamp(b.r * .28f, .018f, .03f) * S / Screen.height, TextAnchor.MiddleCenter);
